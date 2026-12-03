@@ -354,3 +354,9 @@ For bug reports, include the Skein version, operating system, installation metho
 ### License
 
 This repository does not currently include a project-wide `LICENSE` file. Third-party components retain their own licenses; Windows installers include the Wintun license alongside its DLL.
+
+## Working on subnet
+
+Subnet support is being explored on this branch.
+The goal is to let devices behind one Skein peer reach services on a remote local network through that peer.
+This is work in progress and is not available in the main release yet.
