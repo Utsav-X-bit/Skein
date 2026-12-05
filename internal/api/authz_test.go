@@ -43,6 +43,8 @@ func TestAuthorisationMatrix(t *testing.T) {
 		okCode int
 	}
 	endpoints := []endpoint{
+		{http.MethodGet, "/api/v1/subnet", "", RoleRead, true, http.StatusNotImplemented},
+		{http.MethodPut, "/api/v1/subnet", `{}`, RoleMutate, true, http.StatusNotImplemented},
 		{http.MethodGet, "/api/v1/status", "", RoleRead, false, http.StatusOK},
 		{http.MethodGet, "/api/v1/peers", "", RoleRead, false, http.StatusOK},
 		{http.MethodGet, "/api/v1/routes", "", RoleRead, false, http.StatusOK},

@@ -10,6 +10,8 @@ import "net/http"
 // and postNetworkInvite is RoleSecret (kernel transport only, because it
 // returns the live network secret).
 func (s *Server) RegisterRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/subnet", s.wrapRole(RoleRead, s.getSubnet))
+	mux.HandleFunc("PUT /api/v1/subnet", s.wrapRole(RoleMutate, s.putSubnet))
 	if _, ok := s.state.(GUI); !ok {
 		// Tests and legacy in-process handlers do not implement the desktop
 		// contract; keep the original probe/events behavior.

@@ -10,6 +10,7 @@ import { useUI } from "@/lib/store";
 const items = [
   { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
   { to: "/network", label: "Network", icon: ListTree },
+  { to: "/hotspot", label: "Hotspot", icon: Radio },
   { to: "/peers", label: "Peers", icon: Users },
   { to: "/invites", label: "Invitations", icon: Radio },
   { to: "/security", label: "Security", icon: Shield },

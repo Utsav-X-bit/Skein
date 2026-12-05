@@ -7,6 +7,7 @@ import * as ConnectionService from "./connectionservice.js";
 import * as DiagnosticsService from "./diagnosticsservice.js";
 import * as FirewallService from "./firewallservice.js";
 import * as HistoryService from "./historyservice.js";
+import * as HotspotService from "./hotspotservice.js";
 import * as IdentityService from "./identityservice.js";
 import * as InviteService from "./inviteservice.js";
 import * as NetworkService from "./networkservice.js";
@@ -23,6 +24,7 @@ export {
     DiagnosticsService,
     FirewallService,
     HistoryService,
+    HotspotService,
     IdentityService,
     InviteService,
     NetworkService,

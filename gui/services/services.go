@@ -59,5 +59,6 @@ func AllServices() []application.Service {
 		application.NewService(&SecurityService{}),
 		application.NewService(&IdentityService{}),
 		application.NewService(&VpnService{}),
+		application.NewService(&HotspotService{}),
 	}
 }

@@ -357,6 +357,14 @@ This repository does not currently include a project-wide `LICENSE` file. Third-
 
 ## Working on subnet
 
-Subnet support is being explored on this branch.
-The goal is to let devices behind one Skein peer reach services on a remote local network through that peer.
-This is work in progress and is not available in the main release yet.
+This branch adds an experimental **Hotspot** tab for a Windows PC to share mesh
+access with nearby Wi-Fi clients. Remote peers explicitly approve the gateway's
+subnet. See [Windows Hotspot setup and limitations](docs/hotspot.md).
+
+For a Linux peer receiving hotspot traffic, use the
+[prebuilt Linux receiver installer](builds/linux/README.md) and
+[receiver setup instructions](docs/linux-receiver.md).
+
+This is work in progress, requires physical Windows acceptance, and is not
+available in the main release yet. Remote LAN routers and printer discovery are
+outside this first milestone.

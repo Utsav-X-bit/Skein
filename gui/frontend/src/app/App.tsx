@@ -15,6 +15,7 @@ import { Activity } from "@/routes/activity/Activity";
 import { Logs } from "@/routes/logs/Logs";
 import { Settings } from "@/routes/settings/Settings";
 import { About } from "@/routes/about/About";
+import { Hotspot } from "@/routes/hotspot/Hotspot";
 
 export function App() {
   const isMobile = useIsMobile();
@@ -37,6 +38,7 @@ export function App() {
                 render in the mobile shell. Reached from Settings →
                 Diagnostics & security. */}
             <Route path="network" element={<Network />} />
+            <Route path="hotspot" element={<Hotspot />} />
             <Route path="security" element={<Security />} />
             <Route path="logs" element={<Logs />} />
           </Route>
@@ -46,6 +48,7 @@ export function App() {
           <Route element={<AppShell />}>
             <Route index element={<Overview />} />
             <Route path="network" element={<Network />} />
+            <Route path="hotspot" element={<Hotspot />} />
             <Route path="peers" element={<Peers />} />
             <Route path="invites" element={<Invites />} />
             <Route path="security" element={<Security />} />

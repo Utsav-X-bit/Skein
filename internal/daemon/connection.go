@@ -22,6 +22,7 @@ import (
 	"github.com/Utsav-X-bit/skein/internal/firewall"
 	"github.com/Utsav-X-bit/skein/internal/link"
 	"github.com/Utsav-X-bit/skein/internal/netcfg"
+	"github.com/Utsav-X-bit/skein/internal/subnet"
 	"github.com/Utsav-X-bit/skein/internal/version"
 	"github.com/Utsav-X-bit/skein/internal/wire"
 )
@@ -446,6 +447,19 @@ func (d *Daemon) startDataPlane() error {
 	}
 
 	addresses, routes := overlayPrefixes(cfg, d.overlayV6)
+	policy, err := subnet.New(cfg.Subnet, cfg.Node.OverlayIPv4Prefix)
+	if err != nil {
+		d.closeDevicesLocked()
+		return err
+	}
+	if err := subnet.CheckNetworks(cfg.Subnet, cfg.Node.OverlayIPv4Prefix, cfg.Node.Interface); err != nil {
+		d.closeDevicesLocked()
+		return err
+	}
+	if err := netcfg.CheckSubnetRoutes(cfg.Node.Interface, policy.Prefixes()); err != nil {
+		d.closeDevicesLocked()
+		return err
+	}
 	if warnings, err := netcfg.Conflicts(routes); err == nil {
 		for _, w := range warnings {
 			log.Printf("skein: warning: %s", w)
@@ -474,6 +488,7 @@ func (d *Daemon) startDataPlane() error {
 	}
 
 	eng, err := dataplane.New(dataplane.Config{
+		Subnets:   policy,
 		LocalID:   d.id.ID,
 		Identity:  d.id,
 		OverlayV4: cfg.Node.OverlayIPv4,
@@ -498,6 +513,12 @@ func (d *Daemon) startDataPlane() error {
 	if !d.link.HasTCP() {
 		log.Printf("skein: warning: TCP fallback unavailable on port %d; UDP only", cfg.Node.ListenPort)
 	}
+	cleanup, err := subnet.ConfigureHost(context.Background(), cfg.Subnet, cfg.Node.Interface, cfg.Node.OverlayIPv4Prefix, cfg.Path)
+	if err != nil {
+		d.closeDevicesLocked()
+		return fmt.Errorf("hotspot forwarding: %w", err)
+	}
+	d.subnetCleanup = cleanup
 	d.eng = eng
 
 	// A new interface starts at the configured MTU; measure the paths again.
@@ -524,6 +545,15 @@ func (d *Daemon) closeDevicesLocked() {
 // teardownDataPlane stops the engine and removes the dataplane, leaving the
 // firewall rules in place.
 func (d *Daemon) teardownDataPlane() {
+	d.dataPlaneMu.Lock()
+	cleanup := d.subnetCleanup
+	d.subnetCleanup = nil
+	d.dataPlaneMu.Unlock()
+	if cleanup != nil {
+		if err := cleanup(); err != nil {
+			log.Printf("skein: hotspot forwarding cleanup: %v", err)
+		}
+	}
 	// Remove addresses/routes BEFORE closing the engine and devices:
 	// closing either deletes the adapter, so a later netsh remove
 	// fails with "interface not found" (M9 §2c: every shutdown
@@ -555,6 +585,9 @@ func overlayPrefixes(cfg conf.Config, overlayV6 netip.Addr) (addresses, routes [
 	if overlayV6.IsValid() {
 		addresses = append(addresses, netip.PrefixFrom(overlayV6, cfg.Node.OverlayIPv6Prefix.Bits()))
 		routes = append(routes, cfg.Node.OverlayIPv6Prefix)
+	}
+	if policy, err := subnet.New(cfg.Subnet, cfg.Node.OverlayIPv4Prefix); err == nil {
+		routes = append(routes, policy.Prefixes()...)
 	}
 	return
 }

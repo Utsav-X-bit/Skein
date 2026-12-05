@@ -1,5 +1,9 @@
 # Skein Desktop API contract (protocol v1)
 
+The experimental `subnet` branch adds a Windows Hotspot desktop service and
+read/mutate-gated `GET`/`PUT /api/v1/subnet` endpoints. See
+[Hotspot configuration and API](hotspot.md#configuration-and-api).
+
 This is the contract between the Wails Go services and the daemon. The GUI
 never calls the daemon directly. The daemon serves HTTP/JSON + SSE over the
 Unix socket / Windows named pipe; TCP is dev-only and keeps bearer auth.

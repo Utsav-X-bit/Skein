@@ -22,6 +22,7 @@ import (
 	"github.com/Utsav-X-bit/skein/internal/pmtu"
 	"github.com/Utsav-X-bit/skein/internal/route"
 	"github.com/Utsav-X-bit/skein/internal/session"
+	"github.com/Utsav-X-bit/skein/internal/subnet"
 	"github.com/Utsav-X-bit/skein/internal/tun"
 	"github.com/Utsav-X-bit/skein/internal/wire"
 )
@@ -51,6 +52,7 @@ const (
 
 // Config is the immutable dataplane configuration.
 type Config struct {
+	Subnets   *subnet.Policy
 	LocalID   uint64
 	Identity  identity.Identity
 	OverlayV4 netip.Addr
@@ -364,6 +366,9 @@ func (e *Engine) SendOverlayPacket(pkt []byte) error {
 	}
 	peerID, ok := e.peers.LookupOverlay(dst)
 	if !ok {
+		peerID, ok = e.cfg.Subnets.Destination(dst)
+	}
+	if !ok {
 		e.counters.RouteMiss.Add(1)
 		return ErrUnknownPeer
 	}
@@ -422,10 +427,11 @@ func (e *Engine) validateOutbound(pkt []byte) (netip.Addr, error) {
 		}
 		src := netip.AddrFrom4([4]byte(pkt[12:16]))
 		dst := netip.AddrFrom4([4]byte(pkt[16:20]))
-		if !e.cfg.OverlayV4.IsValid() || src != e.cfg.OverlayV4 {
+		if !e.cfg.OverlayV4.IsValid() || (src != e.cfg.OverlayV4 && !e.cfg.Subnets.Local(src)) {
 			return netip.Addr{}, ErrBadPacket
 		}
-		if !e.cfg.PrefixV4.Contains(dst) || dst.IsMulticast() || dst.IsUnspecified() || dst == e.cfg.PrefixV4.Addr() {
+		_, subnetDestination := e.cfg.Subnets.Destination(dst)
+		if (!e.cfg.PrefixV4.Contains(dst) && !subnetDestination) || dst.IsMulticast() || dst.IsUnspecified() || dst == e.cfg.PrefixV4.Addr() {
 			return netip.Addr{}, ErrBadPacket
 		}
 		return dst, nil
@@ -628,8 +634,9 @@ func (e *Engine) deliver(from uint64, pkt []byte) error {
 		total := int(binary.BigEndian.Uint16(pkt[2:4]))
 		src := netip.AddrFrom4([4]byte(pkt[12:16]))
 		dst := netip.AddrFrom4([4]byte(pkt[16:20]))
-		if total < 20 || total > len(pkt) || !peerV4.IsValid() || src != peerV4 ||
-			!e.cfg.OverlayV4.IsValid() || dst != e.cfg.OverlayV4 {
+		ihl := int(pkt[0]&0x0f) * 4
+		if ihl < 20 || total < ihl || total > len(pkt) || !peerV4.IsValid() || (src != peerV4 && !e.cfg.Subnets.Source(from, src)) ||
+			!e.cfg.OverlayV4.IsValid() || (dst != e.cfg.OverlayV4 && !e.cfg.Subnets.Local(dst)) {
 			e.counters.InvalidPacket.Add(1)
 			return ErrBadPacket
 		}

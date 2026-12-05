@@ -104,6 +104,26 @@ func Conflicts(routes []netip.Prefix) ([]string, error) {
 	return warnings, nil
 }
 
+// CheckSubnetRoutes refuses to shadow an existing non-default route on another
+// interface. Subnet sharing must never silently take over a local/VPN network.
+func CheckSubnetRoutes(name string, desired []netip.Prefix) error {
+	if len(desired) == 0 {
+		return nil
+	}
+	existing, err := listRoutes()
+	if err != nil {
+		return err
+	}
+	for _, want := range desired {
+		for _, have := range existing {
+			if have.device != name && have.prefix.Bits() > 0 && want.Overlaps(have.prefix) {
+				return fmt.Errorf("subnet %s overlaps route %s on %s", want, have.prefix, have.device)
+			}
+		}
+	}
+	return nil
+}
+
 // Reconcile removes routes attached to name that are inside the overlay
 // prefixes but absent from desired.
 func Reconcile(name string, overlay []netip.Prefix, desired []netip.Prefix) error {

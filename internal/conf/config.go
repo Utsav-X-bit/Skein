@@ -20,6 +20,7 @@ import (
 	"github.com/BurntSushi/toml"
 
 	"github.com/Utsav-X-bit/skein/internal/identity"
+	"github.com/Utsav-X-bit/skein/internal/subnet"
 	"github.com/Utsav-X-bit/skein/internal/wire"
 )
 
@@ -42,6 +43,7 @@ const (
 
 // Config is the validated runtime configuration.
 type Config struct {
+	Subnet    subnet.Config
 	Node      Node
 	API       API
 	Discovery Discovery
@@ -103,7 +105,8 @@ type Peer struct {
 }
 
 type fileConfig struct {
-	Node struct {
+	Subnet subnet.Config `toml:"subnet"`
+	Node   struct {
 		OverlayIPv4Prefix string `toml:"overlay_ipv4_prefix"`
 		OverlayIPv6Prefix string `toml:"overlay_ipv6_prefix"`
 		OverlayIPv4       string `toml:"overlay_ipv4"`
@@ -371,6 +374,13 @@ func Render(cfg Config) ([]byte, error) {
 		}
 		b.WriteString("]\n")
 	}
+	if cfg.Subnet.LocalPrefix != "" || len(cfg.Subnet.Accepted) > 0 {
+		b.WriteString("\n[subnet]\n")
+		fmt.Fprintf(&b, "local_prefix = %q\ninterface = %q\n", cfg.Subnet.LocalPrefix, cfg.Subnet.Interface)
+		for _, r := range cfg.Subnet.Accepted {
+			fmt.Fprintf(&b, "\n[[subnet.accepted]]\npeer = %q\nprefix = %q\n", r.Peer, r.Prefix)
+		}
+	}
 	return []byte(b.String()), nil
 }
 
@@ -448,6 +458,7 @@ func parse(text string) (Config, error) {
 	}
 
 	cfg := Default()
+	cfg.Subnet = fc.Subnet
 
 	if s := fc.Node.OverlayIPv4Prefix; s != "" {
 		if cfg.Node.OverlayIPv4Prefix, err = netip.ParsePrefix(s); err != nil {
@@ -632,6 +643,9 @@ func parseEndpoint(s string) (netip.AddrPort, error) {
 
 // Validate checks a configuration for internal consistency and safety.
 func Validate(cfg Config) error {
+	if _, err := subnet.New(cfg.Subnet, cfg.Node.OverlayIPv4Prefix); err != nil {
+		return fmt.Errorf("subnet: %w", err)
+	}
 	n := cfg.Node
 
 	if n.ListenPort == 0 {

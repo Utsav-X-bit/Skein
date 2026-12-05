@@ -44,6 +44,7 @@ const destinations: ReadonlyArray<{ label: string; to: string }> = [
   { label: "Security", to: "/security" },
   { label: "Activity", to: "/activity" },
   { label: "Diagnostics", to: "/logs" },
+  { label: "Hotspot", to: "/hotspot" },
   { label: "Settings", to: "/settings" },
   { label: "About", to: "/about" },
 ];

@@ -133,6 +133,11 @@ the reply travels back along the path it arrived on.
 
 ## Routing
 
+The `subnet` branch additionally supports explicitly configured IPv4 hotspot
+subnets; see [Hotspot](hotspot.md). Approved LAN destinations map to a gateway
+peer before the existing peer-route lookup. Source authority is checked against
+that gateway's identity. This does not change the frame format or STATE gossip.
+
 - Direct neighbours are one-hop routes with a measured RTT.
 - Each node re-originates its routes as STATE advertisements:
   `Path` starts at the advertising node and ends at the destination.

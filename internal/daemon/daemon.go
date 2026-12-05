@@ -37,8 +37,9 @@ import (
 
 // Daemon is one running Skein node.
 type Daemon struct {
-	cfg conf.Config
-	id  identity.Identity
+	subnetCleanup func() error
+	cfg           conf.Config
+	id            identity.Identity
 
 	peers    *peer.Table
 	routes   *route.Table
@@ -517,8 +518,15 @@ func (d *Daemon) Close() error {
 		}
 		d.dataPlaneMu.Lock()
 		eng, tunDev, linkDev := d.eng, d.tun, d.link
+		cleanup := d.subnetCleanup
+		d.subnetCleanup = nil
 		d.eng, d.tun, d.link = nil, nil, nil
 		d.dataPlaneMu.Unlock()
+		if cleanup != nil {
+			if err := cleanup(); err != nil {
+				d.closeErr = err
+			}
+		}
 		if eng != nil {
 			_ = eng.Close()
 		}
