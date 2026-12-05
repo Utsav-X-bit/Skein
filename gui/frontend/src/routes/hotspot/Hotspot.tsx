@@ -13,7 +13,7 @@ export function Hotspot() {
   const cache = useQueryClient();
   const platform = useQuery({ queryKey: ["app-platform"], queryFn: () => AppService.Platform() });
   const windows = platform.data === "windows";
-  const status = useQuery({ queryKey: ["hotspot-status"], queryFn: hotspotService.status, enabled: windows, refetchInterval: 12000, retry: false });
+  const status = useQuery({ queryKey: ["hotspot-status"], queryFn: hotspotService.status, enabled: windows, refetchInterval: 4000, retry: false });
   const config = useQuery({ queryKey: ["hotspot-config"], queryFn: hotspotService.config, retry: false });
   const mesh = useQuery({ queryKey: ["hotspot-mesh"], queryFn: () => NetworkService.Status(), refetchInterval: 5000 });
   const [name, setName] = useState("Skein");
@@ -43,6 +43,7 @@ export function Hotspot() {
   });
   const native = status.data;
   const running = native?.state === "on";
+  const canStop = running || !!native?.managed;
   const shared = !!config.data?.local_prefix;
   const connected = mesh.data?.connection.state === "connected";
   const sharingMatches = shared && running && config.data?.local_prefix === native?.prefix && config.data?.interface === native?.interface;
@@ -57,20 +58,20 @@ export function Hotspot() {
       {action.isError && <p role="alert" className="rounded-md border border-[var(--danger)] bg-[var(--surface)] p-3 text-sm text-[var(--danger)]">{errText(action.error)}</p>}
       <div className="grid gap-4 md:grid-cols-2">
         <Card><CardHeader><CardTitle className="flex items-center gap-2"><Wifi size={18} />Wi-Fi hotspot</CardTitle></CardHeader><CardContent className="space-y-4">
-          <p role="status" className="text-sm">{!windows ? platform.isPending ? "Checking platform…" : "Hotspot control is Windows-only." : status.isPending ? "Checking Windows…" : status.isError ? "Windows hotspot status unavailable" : running ? `Running · ${native?.name}` : native?.state === "off" ? "Stopped" : native?.state ?? "Unknown"}</p>
+          <p role="status" className="text-sm">{!windows ? platform.isPending ? "Checking platform…" : "Hotspot control is Windows-only." : status.isPending ? "Checking Windows…" : status.isError ? "Windows hotspot status unavailable" : running ? `Running · ${native?.name}` : native?.state === "external" ? "Windows Mobile Hotspot is running" : native?.state === "off" ? "Stopped" : native?.state ?? "Unknown"}</p>
           {status.isError && <p role="alert" className="text-sm text-[var(--danger)]">{errText(status.error)}</p>}
           {native?.reason && <p className="text-sm text-[var(--text-muted)]">{native.reason}</p>}
-          <label className="block text-sm">Network name<Input className="mt-1" value={name} maxLength={32} disabled={running || busy} onChange={(e) => setName(e.target.value)} autoComplete="off" /></label>
+          <label className="block text-sm">Network name<Input className="mt-1" value={canStop ? native?.name || name : name} maxLength={32} disabled={canStop || busy} onChange={(e) => setName(e.target.value)} autoComplete="off" /></label>
           <label className="block text-sm" htmlFor="hotspot-password">Password</label>
-          <div className="flex gap-2"><Input id="hotspot-password" value={password} type={showPassword ? "text" : "password"} minLength={8} maxLength={63} disabled={running || busy} onChange={(e) => setPassword(e.target.value)} placeholder="8–63 characters" autoComplete="new-password" /><Button variant="ghost" size="icon" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={16} /> : <Eye size={16} />}</Button><Button variant="ghost" size="icon" aria-label="Copy password" disabled={!password} onClick={() => void copy(password)}><Copy size={16} /></Button></div>
-          <div className="flex flex-wrap gap-2"><Button disabled={busy || !windows || !native?.supported || (!running && (!name || password.length < 8))} onClick={() => action.mutate(running ? "stop" : "start")}><Radio size={15} />{busy ? "Working…" : running ? "Stop hotspot" : "Start hotspot"}</Button><Button variant="outline" disabled={!windows || busy} onClick={() => void hotspotService.settings().catch((e) => toast.error(errText(e)))}><ExternalLink size={15} />Windows settings</Button></div>
-          <p className="text-xs text-[var(--text-muted)]">Windows manages hotspot internet sharing. Mesh access is enabled separately below. To change credentials, stop and restart the hotspot.</p>
+          <div className="flex gap-2"><Input id="hotspot-password" value={password} type={showPassword ? "text" : "password"} minLength={8} maxLength={63} disabled={canStop || busy} onChange={(e) => setPassword(e.target.value)} placeholder="8–63 characters" autoComplete="new-password" /><Button variant="ghost" size="icon" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={16} /> : <Eye size={16} />}</Button><Button variant="ghost" size="icon" aria-label="Copy password" disabled={!password} onClick={() => void copy(password)}><Copy size={16} /></Button></div>
+          <div className="flex flex-wrap gap-2"><Button disabled={busy || !windows || !native?.supported || (!canStop && (native?.state === "external" || !name || password.length < 8))} onClick={() => action.mutate(canStop ? "stop" : "start")}><Radio size={15} />{busy ? "Working…" : canStop ? "Stop hotspot" : "Start hotspot"}</Button><Button variant="outline" disabled={!windows || busy} onClick={() => void hotspotService.settings().catch((e) => toast.error(errText(e)))}><ExternalLink size={15} />Windows settings</Button></div>
+          <p className="text-xs text-[var(--text-muted)]">Mesh-only Wi-Fi on 192.168.137.0/24. Internet is not shared. Keep Skein running in the tray; quitting the app stops its hotspot. Turn off Windows Mobile Hotspot before starting here.</p>
         </CardContent></Card>
         <Card><CardHeader><CardTitle className="flex items-center gap-2"><ShieldCheck size={18} />Mesh access</CardTitle></CardHeader><CardContent className="space-y-4">
-          <p role="status" className="text-sm">{config.isPending ? "Loading mesh configuration…" : config.isError ? mesh.data ? "Mesh access unavailable" : "Daemon unavailable" : !shared ? "Not sharing with the mesh" : !sharingMatches ? "Hotspot network changed or stopped · detect and enable again" : !connected ? "Configured · mesh disconnected" : "Forwarding configured · remote approval required"}</p>
+          <p role="status" className="text-sm">{config.isPending ? "Loading mesh configuration…" : config.isError ? mesh.data ? "Mesh access unavailable" : "Daemon unavailable" : !shared ? "Not sharing with the mesh" : !sharingMatches ? "Waiting for the hotspot network · connect a device and refresh" : !connected ? "Configured · mesh disconnected" : "Forwarding configured · test access from a connected device"}</p>
           {config.isError && <p role="alert" className="text-sm text-[var(--danger)]">{errText(config.error)}</p>}
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm"><dt className="text-[var(--text-muted)]">Hotspot subnet</dt><dd className="font-mono break-all">{native?.prefix || "Not detected"}</dd><dt className="text-[var(--text-muted)]">Interface</dt><dd className="break-all">{native?.interface || "Not detected"}</dd><dt className="text-[var(--text-muted)]">Gateway peer ID</dt><dd className="font-mono break-all">{mesh.data?.id || "Unavailable"}</dd></dl>
-          <p className="text-sm text-[var(--text-muted)]">On each remote peer you want to reach, approve this PC’s peer ID and hotspot subnet. Clients need no Skein app. Connections use IPv4 addresses; automatic service discovery is separate.</p>
+          <p className="text-sm text-[var(--text-muted)]">Join this Wi-Fi from a device first, then enable mesh access when the subnet appears. On each remote peer you want to reach, approve this PC’s peer ID and hotspot subnet. Clients need no Skein app. Connections use IPv4 addresses; automatic service discovery is separate.</p>
           <div className="flex flex-wrap gap-2"><Button disabled={busy || !windows || !running || !native?.prefix || !config.data} onClick={() => action.mutate("share")}>Enable mesh access</Button><Button variant="outline" disabled={busy || !shared} onClick={() => action.mutate("unshare")}>Disable mesh access</Button>{!connected && <Button variant="outline" disabled={busy || !mesh.data || mesh.data.connection.state === "connecting"} onClick={() => action.mutate("connect")}>Connect mesh</Button>}</div>
           {mesh.data?.connection.last_error && <p role="alert" className="text-sm text-[var(--danger)]">{mesh.data.connection.last_error}</p>}
           <p className="text-xs text-[var(--text-muted)]">Changing mesh access briefly reconnects an active mesh. A paused mesh stays paused. Readiness must be checked from a hotspot client.</p>
@@ -82,7 +83,7 @@ export function Hotspot() {
         <Button disabled={busy || !dirty || !config.data} onClick={() => action.mutate("save")}>Save approvals and reconnect</Button>
       </CardContent></Card>
       <Card><CardHeader><CardTitle>Connected devices <span className="font-mono text-[var(--text-muted)]">{native?.clients?.length ?? "—"}</span></CardTitle></CardHeader><CardContent>
-        {!native?.clients?.length ? <p className="text-sm text-[var(--text-muted)]">{running ? "No clients reported by Windows. Join this Wi-Fi network from a phone or laptop." : "Start the hotspot to connect nearby devices."}</p> : <ul className="divide-y divide-[var(--border)]">{native.clients.map((client) => <li className="flex flex-wrap justify-between gap-2 py-3 text-sm" key={client.mac}><span>{client.hostname || "Unnamed device"}</span><span className="font-mono text-[var(--text-muted)]">{client.mac}</span></li>)}</ul>}
+        {!native?.clients?.length ? <p className="text-sm text-[var(--text-muted)]">{running ? "No clients reported by Windows. Join this Wi-Fi network from a phone or laptop." : "Start the hotspot to connect nearby devices."}</p> : <ul className="divide-y divide-[var(--border)]">{native.clients.map((client) => <li className="flex flex-wrap justify-between gap-2 py-3 text-sm" key={client.id || client.mac || client.hostname}><span>{client.hostname || "Unnamed device"}</span><span className="font-mono text-[var(--text-muted)]">{[client.ip, client.mac].filter(Boolean).join(" · ") || "Address pending"}</span></li>)}</ul>}
       </CardContent></Card>
     </div>
   );

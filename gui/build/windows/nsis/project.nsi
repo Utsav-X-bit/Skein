@@ -96,7 +96,11 @@ ManifestDPIAware true
 #!finalize 'signtool --file "%1"'
 
 Name "${INFO_PRODUCTNAME}"
+!ifdef ARG_INSTALLER_OUTPUT
+OutFile "${ARG_INSTALLER_OUTPUT}"
+!else
 OutFile "..\..\..\bin\${INFO_PROJECTNAME}-${ARCH}-installer.exe" # Name of the installer's file.
+!endif
 # Step 11: single directory, NOT $PROGRAMFILES64\Skein\Skein.
 # The old company\product layout did not match the GUI's
 # canonical fallback (C:\Program Files\Skein\skein-helper.exe,

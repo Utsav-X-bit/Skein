@@ -8,10 +8,13 @@ import (
 )
 
 type Client struct {
+	ID       string `json:"id,omitempty"`
+	IP       string `json:"ip,omitempty"`
 	MAC      string `json:"mac"`
 	Hostname string `json:"hostname"`
 }
 type Status struct {
+	Managed   bool     `json:"managed"`
 	Supported bool     `json:"supported"`
 	State     string   `json:"state"`
 	Name      string   `json:"name"`
@@ -63,3 +66,6 @@ func confirmStarted(state Status) error {
 	return nil
 }
 func Stop(ctx context.Context) (Status, error) { return run(ctx, "stop", StartRequest{}) }
+
+// Close releases only the access point owned by this app session.
+func Close(ctx context.Context) error { return closeHost(ctx) }

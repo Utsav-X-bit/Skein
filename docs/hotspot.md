@@ -4,24 +4,15 @@ This milestone aims to let ordinary Wi-Fi clients reach services on Skein peers
 through a Windows PC, without a Skein installation or manual routes on clients.
 Both the gateway and remote peers must run a build from the `subnet` branch.
 
-**Current physical-test blocker (2026-12-04):** hotspot clients can reach the
-Windows hotspot gateway, but mesh access is not working on the development PC.
-A packet trace records client requests for `10.144.144.1` arriving on the hotspot
-and mesh-destined echo requests leaving the physical uplink with translated
-source `192.168.1.6`. The configured mesh route, forwarding, and hotspot weak-host
-settings are present; the PC can ping its own mesh address. These observations
-point to interference from Windows hotspot Internet Connection Sharing (ICS).
-The trace does not correlate an ingress and egress copy of the same sequence or
-identify the exact internal callout responsible. Configuration and fixture-test
-success must not be described as working end-to-end Windows mesh access.
+The desktop now uses the native Wi-Fi Direct legacy access-point path that the
+user verified with a phone pinging a remote Linux Skein peer. The earlier
+Windows Mobile Hotspot/ICS backend sent mesh traffic toward the internet and
+has been replaced. The normal app flow no longer uses a timed PowerShell test.
 
-A separate native Wi-Fi Direct legacy-AP prototype subsequently passed a
-phone-to-gateway mesh-IP test: the phone reached `10.144.144.1`, and the capture
-showed replies to the original `192.168.137.123` client address. The original
-Windows Mobile Hotspot was restored successfully afterward. This prototype is
-under `scripts/hotspot-prototype`; it has not replaced the desktop backend,
-does not provide ordinary internet sharing, and still needs a remote-peer
-forwarding test. It is not a completed Hotspot-tab fix.
+This milestone is **mesh-only**, using `192.168.137.0/24`. Ordinary internet
+sharing and a custom `10.144.x.x` client range are deferred. The embedded native
+host, service lifecycle, and UI are tested separately; the final installed app
+still requires a phone-to-peer acceptance check after installation.
 
 The initial scope is IPv4, with a Windows gateway and Windows or Linux remote
 peers. Remote LAN routers, exit nodes, Android gateways, automatic printer
@@ -30,44 +21,47 @@ device-to-device IPv4/IPv6 mesh traffic remains supported.
 
 ## Set up
 
-1. Connect the Windows PC to the mesh. Open **Hotspot** in the desktop sidebar.
+1. Turn off **Windows Mobile Hotspot** in Windows settings if it is running.
+   Open **Hotspot** in the Skein desktop with its daemon running.
 2. Enter a network name and an 8–63 character password, then choose **Start
-   hotspot**. Windows must report hotspot capability and an active uplink profile.
-   If control is unavailable, the page explains the error and opens Windows
-   Mobile hotspot settings. Skein does not change drivers, policy, or services
-   to force support.
-3. Wait for the hotspot subnet and interface to appear, then choose **Enable
-   mesh access**. Detection matches Windows' configured ICS private IPv4 address
-   to one active Wi-Fi interface, excluding the uplink. It does not depend on an
-   English adapter description or assume a default subnet, and refuses ambiguous
-   matches.
+   hotspot**. Skein owns this native access point. It does not start Windows
+   internet sharing, install a packet driver, change registry values, or restart
+   Windows services.
+3. Join the new Wi-Fi network from a phone or laptop without Skein. Windows
+   establishes the group/interface when a client connects. Wait for the subnet
+   and interface to appear, then choose **Enable mesh access** (or **Refresh**
+   if needed). Detection uses adapter identities from the actual native client
+   connections, not an English adapter description or the uplink's address.
+   Choose **Connect mesh** if shown. A previously paused mesh stays paused.
 4. On each remote Skein peer whose services you want to use, open **Hotspot**.
    Under **Trusted hotspot gateways**, enter the Windows PC's peer ID and the
    detected subnet, separated by a space. Save approvals. This installs a return
    route and authorizes that peer to send traffic from that subnet.
-5. Join the Wi-Fi network from a phone or laptop without Skein. Connect to a
-   remote peer's mesh IPv4 address and service port. The service must listen on
+5. Connect from the phone to a remote peer's mesh IPv4 address and service port.
+   The service must listen on
    that address and its own application firewall must allow access.
 
 Changing approvals briefly reconnects an active mesh. A paused mesh stays paused;
 use **Connect mesh** afterward. Credentials entered in the tab are kept only in
-the component's memory; Windows stores the access point configuration. Skein's
-status and daemon config do not return the Wi-Fi password.
+the component's memory and sent to the embedded host through stdin. Skein's
+status and daemon config do not return the Wi-Fi password. No credentials are
+placed in process arguments or helper source files.
 
-The current design leaves Windows managing normal hotspot internet sharing. Skein adds routes
-for approved networks and does not install a default route or select an internet
-exit peer. A running Wi-Fi hotspot is separate from working mesh access: the tab
-reports configuration, not an unperformed end-to-end connectivity test.
+Keep Skein running in the tray. Closing the window to the tray keeps its access
+point alive; quitting the app stops the owned AP and attempts to disable its
+local sharing. A kill-on-close Windows job also releases the helper if the
+desktop crashes. Stop still releases the owned AP if daemon cleanup fails.
+Saved gateway config may remain after a crash or an unavailable daemon; the
+page reports the stopped/changed network rather than claiming readiness.
+When a new group matches an already saved gateway subnet and interface, Skein
+reapplies that configuration once after a client joins, because Windows can
+reset forwarding while creating the interface. This does not approve a new
+network or resume a paused mesh.
 
-The physical-test blocker above shows that this route-and-forwarding approach
-is insufficient on the tested system. A replacement Windows packet path needs
-to demonstrate both mesh delivery with the original client source address and
-ordinary internet access before this setup can be considered operational.
-Pointing ICS at the mesh and translating every client into the gateway's mesh
-address would change the subnet-authority model and is not a verified solution.
-WinDivert's documentation also warns that its forward layer cannot block
-packets before Windows NAT; it must not be assumed to provide a simple bypass:
-https://reqrypt.org/windivert-doc.html (section 10, Known Issues).
+Skein does not install a default route or select an internet exit peer. The
+hotspot's lack of internet is expected in this milestone. A running Wi-Fi
+hotspot is separate from working mesh access: the tab reports configuration,
+not an unperformed end-to-end connectivity test.
 
 If a peer's own LAN overlaps the hotspot range (a common case when two Windows
 hotspots use the same range), approval is rejected. This version has no automatic
@@ -142,7 +136,7 @@ Remove-Item Env:SKEIN_HOTSPOT_PROBE
 Physical acceptance still requires a hotspot-capable Windows PC and a second
 mesh peer. Connect five clients without Skein; check TCP and UDP services by
 mesh IPv4 address, concurrent transfers, large packets/MTU, reconnects, stop/start,
-internet access, approval revocation, route conflicts, and cleanup. Test an
+expected lack of internet access, approval revocation, route conflicts, and cleanup. Test an
 ordinary mesh peer in parallel to catch regressions. A service on a mesh peer can
 stand in for the deferred printer LAN; printer discovery is a separate feature.
 

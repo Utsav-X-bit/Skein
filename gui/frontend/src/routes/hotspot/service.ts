@@ -3,8 +3,8 @@ import { Call } from "@wailsio/runtime";
 import type { SubnetConfig } from "./model";
 
 export type HotspotStatus = {
-  supported: boolean; state: string; name: string;
-  clients: { mac: string; hostname: string }[] | null;
+  supported: boolean; state: string; name: string; managed: boolean;
+  clients: { id?: string; ip?: string; mac: string; hostname: string }[] | null;
   interface: string; prefix: string; reason: string;
 };
 const method = "github.com/Utsav-X-bit/skein/gui/services.HotspotService.";

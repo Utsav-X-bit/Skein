@@ -6,7 +6,6 @@ import (
 	"context"
 	"github.com/Utsav-X-bit/skein/internal/winps"
 	"os"
-	"strings"
 	"testing"
 	"time"
 )
@@ -46,15 +45,17 @@ func TestWindowsHotspotCycleProbe(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() {
-		if _, err := Stop(context.Background()); err != nil {
+		stopped, err := Stop(context.Background())
+		if err != nil {
 			t.Errorf("restoring hotspot off state: %v", err)
 		}
+		if stopped.State != "off" || stopped.Managed {
+			t.Errorf("native host retained ownership after stop: %+v", stopped)
+		}
+		if err := Close(context.Background()); err != nil {
+			t.Errorf("closing native host: %v", err)
+		}
 	}()
-	if os.Getenv("SKEIN_HOTSPOT_HOLD_PROBE") == "1" {
-		original := script
-		script = strings.Replace(script, "$clients =", "Start-Sleep -Seconds 12\n$clients =", 1)
-		defer func() { script = original }()
-	}
 	started, err := Start(ctx, credentials)
 	if err != nil {
 		t.Fatal(err)
